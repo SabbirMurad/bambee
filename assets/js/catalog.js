@@ -30,6 +30,39 @@ export function priceRange(item) {
   return money(item.price_min) + ' – ' + money(item.price_max);
 }
 
+/* ── Category pickers ─────────────────────────────────────────
+   <option>s for a flat category list (the admin list endpoint), in
+   tree order: each main category followed by its subcategories.
+   A subcategory carries data-depth so select.js indents it, and
+   data-short so the closed dropdown names it with its parent
+   ("Face Care › Make over remover") rather than looking top-level.
+   A category whose parent has gone missing is listed at the top
+   level instead of disappearing from the picker.                 */
+export function categoryOptions(categories) {
+  const byPosition = (a, b) => (a.position || 0) - (b.position || 0);
+  const ids = new Set(categories.map((c) => c.uuid));
+  const out = [];
+  const add = (category, depth, trail) => {
+    const option = document.createElement('option');
+    option.value = category.uuid;
+    option.textContent = category.name;
+    if (depth > 0) {
+      option.dataset.depth = String(depth);
+      option.dataset.short = trail.concat(category.name).join(' › ');
+    }
+    out.push(option);
+    categories
+      .filter((c) => c.parent_id === category.uuid)
+      .sort(byPosition)
+      .forEach((kid) => add(kid, depth + 1, trail.concat(category.name)));
+  };
+  categories
+    .filter((c) => !c.parent_id || !ids.has(c.parent_id))
+    .sort(byPosition)
+    .forEach((top) => add(top, 0, []));
+  return out;
+}
+
 /* ── Images ───────────────────────────────────────────────────
    The image pipeline serves by id, outside /api. `image` comes
    back as a whole ImageStruct on some endpoints and a bare id on

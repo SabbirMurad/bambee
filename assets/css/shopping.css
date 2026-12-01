@@ -1292,6 +1292,11 @@ a.edit-tile:hover img { transform: scale(1.05); }
 .pd-main-img:focus-visible { outline: 2px solid var(--primary-text); outline-offset: 3px; }
 .pd-img-dots { cursor: default; }
 
+/* The description is plain text typed into the dashboard textarea; keep its
+   line breaks and blank lines instead of letting the <p> collapse them into
+   one paragraph. Long unbroken words (URLs) wrap rather than overflow. */
+.pd-description .body-lg { white-space: pre-wrap; overflow-wrap: anywhere; }
+
 /* ── Detail page while loading ─────────────────────────────────
    The page ships with no product in it; product.js fills every
    field from the API. Until it does, an empty field reads as a

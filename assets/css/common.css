@@ -1073,6 +1073,15 @@ button.select-btn:disabled { cursor: not-allowed; opacity: 0.55; }
 .select-option[aria-selected="true"]:hover,
 .select-option[aria-selected="true"].active { background: color-mix(in srgb, var(--primary) 22%, transparent); }
 .select-option-text { flex: 1; min-width: 0; }
+/* A nested choice (a subcategory under its parent), marked by
+   data-depth on the native <option>. Indented with a small elbow so it
+   reads as belonging to the row above, not as another top-level item. */
+.select-option[data-depth] { padding-left: calc(10px + 18px * var(--depth, 1)); }
+.select-option[data-depth] .select-option-text::before {
+  content: '└';
+  margin-right: 6px;
+  color: var(--faint);
+}
 .select-check {
   flex-shrink: 0;
   opacity: 0;

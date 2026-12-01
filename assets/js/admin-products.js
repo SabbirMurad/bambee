@@ -26,7 +26,7 @@ import {
   Fetcher, toast, $, $$, money, cell, fillTable, paintPager, paintShowing, debounce,
   rowButton, tag, mountAdminChrome, openModal, confirmModal, field, textInput,
 } from './admin-core.js';
-import { paintImage } from './catalog.js';
+import { paintImage, categoryOptions } from './catalog.js';
 
 const TABS = [
   { value: 'all', label: 'All' },
@@ -342,12 +342,9 @@ async function load() {
     any.value = '';
     any.textContent = 'All categories';
     categorySelect.appendChild(any);
-    categories.forEach((category) => {
-      const option = document.createElement('option');
-      option.value = category.uuid;
-      option.textContent = category.name;
-      categorySelect.appendChild(option);
-    });
+    // Tree order, subcategories nested; picking a main category also
+    // shows its subcategories' products (admin/product/list.rs).
+    categoryOptions(categories).forEach((option) => categorySelect.appendChild(option));
     categorySelect.addEventListener('change', () => {
       state.category = categorySelect.value;
       state.page = 1;

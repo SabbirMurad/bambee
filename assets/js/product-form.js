@@ -28,7 +28,7 @@ import {
   Fetcher, toast, $, $$, money, mountAdminChrome, uploadImage, confirmModal, openModal,
 } from './admin-core.js';
 import { brandForm } from './brands.js';
-import { paintImage } from './catalog.js';
+import { paintImage, categoryOptions } from './catalog.js';
 
 let mode = 'create';       // or 'edit'
 let productId = null;
@@ -662,21 +662,10 @@ async function loadReferenceData() {
     blank.textContent = '— Pick a category —';
     categorySelect.appendChild(blank);
 
-    /* Indented two levels, matching the tree, so "Shirts" under
-       "Apparel" doesn't read as a top-level category. */
-    categories.filter((c) => !c.parent_id).forEach((top) => {
-      const option = document.createElement('option');
-      option.value = top.uuid;
-      option.textContent = top.name;
-      categorySelect.appendChild(option);
-
-      categories.filter((c) => c.parent_id === top.uuid).forEach((kid) => {
-        const child = document.createElement('option');
-        child.value = kid.uuid;
-        child.textContent = '   ' + kid.name;
-        categorySelect.appendChild(child);
-      });
-    });
+    /* A main category or any subcategory can be picked; a product filed
+       under a subcategory is also listed under its parent on the
+       storefront (product/list.rs resolve_category_ids). */
+    categoryOptions(categories).forEach((option) => categorySelect.appendChild(option));
   }
 
   /* Brands are managed on Admin → Brands; the dropdown lists them,

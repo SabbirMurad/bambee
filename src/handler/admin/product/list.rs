@@ -32,8 +32,10 @@ pub async fn task(req: HttpRequest, query: web::Query<ReqQuery>) -> Result<HttpR
         "out_of_stock" => { filter.insert("in_stock", false); }
         _ => {}
     }
-    if let Some(category) = &query.category {
-        filter.insert("category_id", category);
+    // A main category takes in its subcategories, as on the storefront.
+    if let Some(category) = query.category.as_deref().filter(|c| !c.is_empty()) {
+        let ids = crate::Handler::Product::List::resolve_category_ids(&db, category).await;
+        filter.insert("category_id", doc! { "$in": ids });
     }
     if let Some(q) = &query.q {
         filter.insert("$or", vec![
