@@ -106,7 +106,12 @@
         menu.innerHTML = '<div class="select-empty">No options</div>';
       } else {
         menu.innerHTML = opts.map(function(opt, i) {
+          /* data-depth="1" on an option nests it under the one above
+             (a subcategory under its parent). Leading spaces in the
+             label can't do this: the text is trimmed. */
+          var depth = parseInt(opt.dataset.depth, 10) || 0;
           return '<div class="select-option" role="option" data-i="' + i + '"' +
+                 (depth > 0 ? ' data-depth="' + depth + '" style="--depth:' + depth + '"' : '') +
                  (opt.disabled ? ' aria-disabled="true"' : '') + '>' +
                  '<span class="select-option-text">' + esc(opt.textContent.trim()) + '</span>' +
                  CHECK + '</div>';

@@ -38,7 +38,7 @@ pub struct ReqQuery {
 /// descendants, so a listing scoped to a parent still returns children's
 /// products. The whole collection is small enough to pull in one shot and
 /// walk in memory rather than round-tripping per level.
-async fn resolve_category_ids(db: &mongodb::Database, key: &str) -> Vec<String> {
+pub async fn resolve_category_ids(db: &mongodb::Database, key: &str) -> Vec<String> {
     let all: Vec<Category> = match db.collection::<Category>("category").find(doc! {}).await {
         Ok(mut cursor) => {
             let mut out = Vec::new();
