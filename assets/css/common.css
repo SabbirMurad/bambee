@@ -645,6 +645,70 @@ a.subnav-link { text-decoration: none; }
 .subnav-link.active { color: var(--primary-text); border-bottom-color: var(--primary-text); font-weight: 600; }
 .subnav-link.sale { color: var(--error); }
 
+/* A category with subcategories (pages/common/subnav.html): its link
+   still opens the whole category, and hovering it — or tabbing into
+   it — drops a menu of the subcategories, styled like the dropdowns. */
+.subnav-item { position: relative; height: 100%; display: flex; }
+.subnav-caret { margin-left: 5px; opacity: 0.6; transition: transform 0.15s ease; }
+.subnav-item:hover .subnav-caret,
+.subnav-item:focus-within .subnav-caret { transform: rotate(180deg); }
+.subnav-menu {
+  position: absolute;
+  top: 100%;
+  left: 4px;
+  z-index: 1;
+  min-width: 200px;
+  width: max-content;
+  max-width: 320px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  padding: 6px;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition: opacity 0.14s ease, transform 0.14s ease, visibility 0s linear 0.14s;
+}
+.subnav-item:hover .subnav-menu,
+.subnav-item:focus-within .subnav-menu {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity 0.14s ease, transform 0.14s ease, visibility 0s;
+}
+.subnav-menu-link {
+  display: block;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 13.5px;
+  line-height: 1.35;
+  color: var(--dark);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.subnav-menu-link:hover,
+.subnav-menu-link:focus-visible { background: var(--input-bg); outline: none; }
+.subnav-menu-link.active { background: var(--primary-lt); font-weight: 600; }
+.subnav-menu-all {
+  font-weight: 600;
+  margin-bottom: 4px;
+  position: relative;
+}
+.subnav-menu-all::after {
+  content: '';
+  position: absolute;
+  left: 12px; right: 12px; bottom: -3px;
+  border-bottom: 1px solid var(--border);
+}
+/* Below 1025px the bar scrolls sideways, and a scrolling box clips
+   anything that hangs out of it; touch screens have no hover either.
+   There the category link alone is used — its listing already shows
+   every subcategory, with the subcategories in the filter sidebar. */
+@media (max-width: 1024px), (hover: none) {
+  .subnav-menu, .subnav-caret { display: none; }
+}
+
 /* ── ══════════════════════════════════════════════════════
    FOOTER
 ══════════════════════════════════════════════════════ ── */

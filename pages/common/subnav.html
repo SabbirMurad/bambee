@@ -1,0 +1,25 @@
+{#
+  The category bar under the navbar, shared by the home and listing pages.
+  `nav_categories` comes from nav_categories() in src/markup.rs: visible
+  top-level categories, each with its visible subcategories as `children`.
+
+  A category with subcategories opens a menu on hover (and on keyboard
+  focus, via :focus-within). The category's own link still goes to its
+  listing, which already includes every subcategory's products; the menu
+  offers the narrower ones. listing.js markSubnav() lights the parent when
+  one of its subcategories is the current view.
+#}
+<nav class="subnav">
+  <div class="subnav-inner">
+    <a class="subnav-link" href="/listing">All</a>
+    {% for c in nav_categories %}{% if c.children %}<div class="subnav-item">
+      <a class="subnav-link" href="/listing?category={{ c.slug | urlencode }}" aria-haspopup="true">{{ c.name }}<svg class="subnav-caret" width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+      <div class="subnav-menu">
+        <a class="subnav-menu-link subnav-menu-all" href="/listing?category={{ c.slug | urlencode }}">All {{ c.name }}</a>
+        {% for kid in c.children %}<a class="subnav-menu-link" href="/listing?category={{ kid.slug | urlencode }}">{{ kid.name }}</a>{% endfor %}
+      </div>
+    </div>{% else %}<a class="subnav-link" href="/listing?category={{ c.slug | urlencode }}">{{ c.name }}</a>{% endif %}{% endfor %}
+    <a class="subnav-link sale" href="/listing?sale=true">Sale 🔥</a>
+    <a class="subnav-link" href="/listing?sort=newest">New Arrivals</a>
+  </div>
+</nav>

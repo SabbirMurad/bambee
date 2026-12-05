@@ -106,6 +106,91 @@ function wireTags() {
   input.addEventListener('blur', commit);
 }
 
+/* ── SKU codes ────────────────────────────────────────────────
+   A row's code is made for the admin once the product has a title and
+   the row has every option value: brand, the title's initials, then
+   the option values — "Celimax" + "The Vita-A Retinal Shot Tightening
+   Booster" + "১৫ মিলি (15 ml)" gives CEL-VRSTB-15ML. It keeps
+   following edits to those fields until the admin types a code of
+   their own (`skuAuto` goes false); emptying the field hands it back
+   to the generator. Saved codes are never rewritten.
+
+   Codes are ASCII so they can be typed, searched and printed on
+   labels: Bengali digits are read as digits, and an option written
+   in two scripts ("১৫ মিলি (15 ml)") uses its bracketed Latin part.
+   A title with no Latin letters at all gets a short stable hash of
+   itself instead of initials.                                     */
+const BENGALI_DIGITS = '০১২৩৪৫৬৭৮৯';
+const CODE_FILLER = new Set(['THE', 'A', 'AN', 'AND', 'OF', 'FOR', 'WITH', 'IN', 'BY']);
+
+const latinDigits = (text) => String(text || '').replace(/[০-৯]/g, (d) => String(BENGALI_DIGITS.indexOf(d)));
+
+function codeWords(text) {
+  return latinDigits(text).toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
+}
+
+function optionChunk(value) {
+  let text = latinDigits(value);
+  const bracketed = text.match(/\(([^)]*[A-Za-z0-9][^)]*)\)/);
+  if (bracketed) text = bracketed[1];
+  return text.toUpperCase().replace(/[^A-Z0-9]+/g, '').slice(0, 8);
+}
+
+function titleChunk(title, brandName) {
+  const brandWords = new Set(codeWords(brandName));
+  const words = codeWords(title);
+  let kept = words.filter((w) => !CODE_FILLER.has(w) && !brandWords.has(w));
+  if (!kept.length) kept = words;
+  if (!kept.length) {
+    // No Latin letters to take initials from: a stable 4-character hash.
+    let hash = 0;
+    for (const ch of String(title)) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
+    return 'P' + hash.toString(36).toUpperCase().padStart(4, '0').slice(-4);
+  }
+  if (kept.length === 1) return kept[0].slice(0, 6);
+  return kept.slice(0, 5).map((w) => (/^\d+$/.test(w) ? w : w[0])).join('');
+}
+
+function brandName() {
+  const select = $('#p-brand');
+  if (!select || !select.value) return '';
+  const option = select.options[select.selectedIndex];
+  return option ? option.textContent.trim() : '';
+}
+
+/* The code for one row, or '' while something it is made from is
+   still empty. */
+function generatedCode(sku) {
+  const title = ($('#p-title') || {}).value || '';
+  if (!title.trim()) return '';
+  if (options.some((_, i) => !String(sku.values[i] || '').trim())) return '';
+  const brand = brandName();
+  const parts = [
+    codeWords(brand).join('').slice(0, 3),
+    titleChunk(title, brand),
+    ...options.map((_, i) => optionChunk(sku.values[i])),
+  ].filter(Boolean);
+  return parts.join('-');
+}
+
+/* Refills every auto row's code, numbering any that would repeat
+   another row's (-2, -3 …), and writes it into the row's input. */
+function refreshCodes() {
+  const taken = new Set(skus.filter((s) => !s.skuAuto).map((s) => s.sku.trim().toUpperCase()));
+  skus.forEach((sku) => {
+    if (!sku.skuAuto) return;
+    let code = generatedCode(sku);
+    if (code) {
+      let n = 2;
+      const base = code;
+      while (taken.has(code)) code = base + '-' + (n++);
+      taken.add(code);
+    }
+    sku.sku = code;
+    if (sku.codeInput && sku.codeInput.value !== code) sku.codeInput.value = code;
+  });
+}
+
 /* ── SKU rows ─────────────────────────────────────────────────  */
 
 /* ── SKU photos ───────────────────────────────────────────────
@@ -364,23 +449,13 @@ function skuRow(sku) {
   imageTd.appendChild(imageCell(sku));
   tr.appendChild(imageTd);
 
-  const bind = (el, key, transform) => {
-    el.addEventListener('input', () => {
-      sku[key] = transform ? transform(el.value) : el.value;
-    });
-    const td = document.createElement('td');
-    td.appendChild(el);
-    tr.appendChild(td);
-    return el;
-  };
-
   /* One cell per option. The swatch option also takes the colour the
      product page draws its dot in (`color_hex`). */
   options.forEach((option, index) => {
     const td = document.createElement('td');
     const value = input(sku.values[index], VALUE_EXAMPLES[index] || '');
     value.setAttribute('aria-label', option.name || 'Option ' + (index + 1));
-    value.addEventListener('input', () => { sku.values[index] = value.value; });
+    value.addEventListener('input', () => { sku.values[index] = value.value; refreshCodes(); });
     if (option.swatch) {
       const wrap = document.createElement('div');
       wrap.style.cssText = 'display:flex;gap:6px;align-items:center;';
@@ -423,7 +498,21 @@ function skuRow(sku) {
   stockTd.appendChild(stock);
   tr.appendChild(stockTd);
 
-  bind(input(sku.sku, 'BM-APP-1043'), 'sku');
+  /* Typing a code takes the row off the generator; emptying the field
+     gives it back, filled in again once the admin leaves the field
+     (not mid-edit, while they may be about to type their own). */
+  const code = input(sku.sku, 'Fills in automatically');
+  code.setAttribute('aria-label', 'SKU code');
+  code.title = 'Made from the brand, title and options. Type your own to replace it.';
+  code.addEventListener('input', () => {
+    sku.sku = code.value;
+    sku.skuAuto = !code.value.trim();
+  });
+  code.addEventListener('blur', () => { if (sku.skuAuto) refreshCodes(); });
+  sku.codeInput = code;
+  const codeTd = document.createElement('td');
+  codeTd.appendChild(code);
+  tr.appendChild(codeTd);
 
   const actionsTd = document.createElement('td');
   actionsTd.className = 'col-actions';
@@ -494,6 +583,7 @@ function paintSkus() {
   paintSkuHead();
   tbody.innerHTML = '';
   skus.forEach((sku) => tbody.appendChild(skuRow(sku)));
+  refreshCodes();
 
   const empty = $('#sku-empty');
   if (empty) empty.style.display = skus.length ? 'none' : '';
@@ -507,6 +597,7 @@ function blankSku() {
     key: 'row-' + (++rowSeq),
     uuid: null,
     sku: '',
+    skuAuto: true,
     values: options.map(() => ''),
     color_hex: '#1A1A18',
     images: [],
@@ -534,7 +625,11 @@ function problems() {
 
   skus.forEach((sku, index) => {
     const label = 'SKU ' + (index + 1) + (sku.sku ? ' (' + sku.sku + ')' : '');
-    if (!sku.sku.trim()) out.push(label + ' needs a code.');
+    if (!sku.sku.trim()) {
+      out.push(label + (sku.skuAuto
+        ? ' needs a code: fill in the title and its options and one is made, or type your own.'
+        : ' needs a code.'));
+    }
     if (!sku.images.length) out.push(label + ' needs a photo.');
     if (!(sku.price > 0)) out.push(label + ' needs a price.');
     options.forEach((option, i) => {
@@ -707,6 +802,7 @@ async function loadReferenceData() {
       const after = options.find((o) => o.textContent.localeCompare(created.name) > 0);
       if (after) select.insertBefore(option, after);
       select.value = created.uuid;
+      refreshCodes();
     });
 
     brandInput.replaceWith(row);
@@ -748,6 +844,8 @@ async function loadProduct() {
     key: 'row-' + (++rowSeq),
     uuid: variant.uuid,
     sku: variant.sku || '',
+    // A saved code is the admin's, even if the generator made it.
+    skuAuto: !variant.sku,
     values: options.map((option) => {
       const pair = (variant.options || []).find((p) => p.name === option.name);
       return pair ? pair.value : '';
@@ -787,6 +885,12 @@ async function loadProduct() {
   mode = productId ? 'edit' : 'create';
 
   wireTags();
+
+  // SKU codes are made from these (refreshCodes); the brand select is
+  // built later, by loadReferenceData, so its change is caught here.
+  const titleInput = $('#p-title');
+  if (titleInput) titleInput.addEventListener('input', refreshCodes);
+  document.addEventListener('change', (e) => { if (e.target && e.target.id === 'p-brand') refreshCodes(); });
 
   const addOptionButton = $('#add-option');
   if (addOptionButton) addOptionButton.addEventListener('click', addOption);
