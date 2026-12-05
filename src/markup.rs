@@ -113,12 +113,16 @@ async fn render_status(template: &web::Data<Tera>, name: &str, mut context: Cont
   catalogue on the first frame, and a shop with no categories shows none
   rather than a set baked into the HTML. A failed lookup renders the bar
   without categories instead of failing the page.
+
+  Each top-level entry carries its visible subcategories as `children`,
+  for the bar's hover menu (pages/common/subnav.html). A subcategory of a
+  hidden parent has nowhere to hang, so it is left out with its parent.
 */
 async fn nav_categories() -> Vec<Value> {
   let db = MongoDB.connect();
   let result = db
     .collection::<Category>("category")
-    .find(doc! { "visible": true, "parent_id": null })
+    .find(doc! { "visible": true })
     .sort(doc! { "position": 1 })
     .await;
 
@@ -130,14 +134,27 @@ async fn nav_categories() -> Vec<Value> {
     }
   };
 
-  let mut categories = Vec::new();
+  let mut all: Vec<Category> = Vec::new();
   while let Some(result) = cursor.next().await {
     match result {
-      Ok(c) => categories.push(json!({ "name": c.name, "slug": c.slug })),
+      Ok(c) => all.push(c),
       Err(error) => log::error!("{}: skipping unreadable category: {:?}", module_path!(), error),
     }
   }
-  categories
+
+  // Already in `position` order, so filtering keeps siblings ordered.
+  all
+    .iter()
+    .filter(|c| c.parent_id.is_none())
+    .map(|top| {
+      let children: Vec<Value> = all
+        .iter()
+        .filter(|c| c.parent_id.as_deref() == Some(top.uuid.as_str()))
+        .map(|c| json!({ "name": c.name, "slug": c.slug }))
+        .collect();
+      json!({ "name": top.name, "slug": top.slug, "children": children })
+    })
+    .collect()
 }
 
 async fn render_with_nav(template: &web::Data<Tera>, name: &str) -> Result<HttpResponse, Error> {

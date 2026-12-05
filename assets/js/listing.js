@@ -511,6 +511,19 @@ import { renderGrid, showSkeleton, hideSkeleton, emptyState } from './catalog.js
       if (on) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     });
+
+    /* A subcategory lives in its parent's hover menu (common/subnav.html),
+       so viewing one lights the parent in the bar and the row in the menu. */
+    document.querySelectorAll('.subnav-item').forEach(function(item) {
+      var current = false;
+      item.querySelectorAll('.subnav-menu-link:not(.subnav-menu-all)').forEach(function(link) {
+        var target = new URLSearchParams(link.getAttribute('href').split('?')[1] || '');
+        var on = !sale && !!category && category === target.get('category');
+        link.classList.toggle('active', on);
+        if (on) current = true;
+      });
+      if (current) item.querySelector('.subnav-link').classList.add('active');
+    });
   }
 
   function applyUrl() {

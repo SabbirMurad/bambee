@@ -73,14 +73,7 @@
 </nav>
 
 <!-- SUB-NAV -->
-<nav class="subnav">
-  <div class="subnav-inner">
-    <a class="subnav-link" href="/listing">All</a>
-    {% for c in nav_categories %}<a class="subnav-link" href="/listing?category={{ c.slug | urlencode }}">{{ c.name }}</a>{% endfor %}
-    <a class="subnav-link sale" href="/listing?sale=true">Sale 🔥</a>
-    <a class="subnav-link" href="/listing?sort=newest">New Arrivals</a>
-  </div>
-</nav>
+{% include "common/subnav.html" %}
 
 <!-- HERO ───────────────────────────────────────────────────────
      One full-bleed photograph in a rounded frame, the copy laid over
